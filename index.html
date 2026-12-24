@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>彈珠任務</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#140b08" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="彈珠任務" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <style>
+      /* Critical inline style：確保第 0ms 即覆蓋完整 Loading 畫面，絕不閃出未渲染內容 */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #140b08;
+        touch-action: none;
+        overscroll-behavior: none;
+      }
+      #loading-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: radial-gradient(circle at 50% 42%, #2b150c 0%, #140b08 72%);
+        color: #ffd166;
+        font-family: 'Microsoft JhengHei', 'Noto Sans TC', system-ui, sans-serif;
+        transition: opacity 0.36s ease, visibility 0.36s ease;
+      }
+      #loading-screen.is-loaded {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 開機過場畫面：待 3D 場景、貼圖與 Shader 預編譯並渲染完成後淡出 -->
+    <div id="loading-screen" aria-live="polite">
+      <div class="loader-emblem">
+        <div class="loader-ring"></div>
+        <div class="loader-marble"></div>
+      </div>
+      <div class="loader-title">★ 彈珠任務 ★</div>
+      <div class="loader-bar">
+        <div class="loader-bar-fill"></div>
+      </div>
+    </div>
+
+    <div id="app">
+      <div id="canvas-container"></div>
+
+      <!-- 手拖鋼珠時跟隨指標的高光實體鋼珠 -->
+      <div id="drag-marble-ghost" class="drag-marble-ghost hidden"></div>
+
+      <!-- 頂部單排響應式資訊列（所有右側資訊移至上方，桌機與手機皆不遮擋機台） -->
+      <header class="top-bar">
+        <div class="brand">
+          <h1>彈珠任務</h1>
+        </div>
+
+        <div class="top-stats">
+          <div class="stat-pill marbles" title="手邊彈珠">
+            <span class="stat-icon marble-mini"></span>
+            <span id="ui-marbles" class="stat-val">1000</span>
+          </div>
+          <div class="stat-pill bet" title="當局倍率與投入顆數">
+            <span id="ui-mult" class="mult-tag">--</span>
+            <span class="stat-sep">·</span>
+            <span id="ui-bet" class="stat-val">0</span>
+          </div>
+          <div class="stat-pill tickets" title="累計彩票">
+            <span class="stat-icon">🎟️</span>
+            <span id="ui-tickets" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-sound" class="icon-btn" type="button" title="切換音效">🔊</button>
+          <button id="btn-refill" class="pill-btn" type="button" title="購買 500 顆彈珠">🪙 +500</button>
+        </div>
+      </header>
+
+      <!-- 上方復古夜市跑馬燈提示條 -->
+      <div class="marquee-bar" aria-hidden="true">
+        <div class="marquee-track">
+          <span>★ 先按左下「START 開始」抽取本局倍率　　★ 長按右上方黃色漏斗可連續倒入彈珠（上限 99 顆）　　★ 拖曳右下紅球或按空白鍵蓄力發射　　★ 滾球中點左右木框或按 ← / → 可拍打機台　　</span>
+          <span>★ 先按左下「START 開始」抽取本局倍率　　★ 長按右上方黃色漏斗可連續倒入彈珠（上限 99 顆）　　★ 拖曳右下紅球或按空白鍵蓄力發射　　★ 滾球中點左右木框或按 ← / → 可拍打機台　　</span>
+        </div>
+      </div>
+
+      <!-- 極簡單行即時動態浮標（只在關鍵事件短暫出現） -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+
+      <!-- 滾球中兩側極簡圓形拍框鈕（無文字） -->
+      <button id="btn-nudge-left" class="nudge-btn nudge-left hidden" type="button" aria-label="拍左框">
+        👋
+      </button>
+      <button id="btn-nudge-right" class="nudge-btn nudge-right hidden" type="button" aria-label="拍右框">
+        👋
+      </button>
+
+      <!-- 極薄純視覺拉桿力道條（平時淡出，拉動拉桿時自動亮顯） -->
+      <div id="power-bar" class="power-bar">
+        <div id="power-fill" class="power-fill"></div>
+      </div>
+
+      <!-- PWA 偵測到新版本時的極簡底部更新膠囊 -->
+      <div id="update-banner" class="update-banner hidden" role="status" aria-live="polite">
+        <span class="update-text">✨ 發現新版本</span>
+        <button id="btn-apply-update" class="update-apply-btn" type="button">立即更新</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
