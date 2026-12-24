@@ -32,6 +32,9 @@ export class BoardFaceOverlay {
   // 中央照片臉（載入完成後取代線條手繪臉；載入失敗則維持手繪臉）
   private photo = new Image();
   private photoReady = false;
+  // 中獎／爆擊時暫時換上的雷射眼照片
+  private laserPhoto = new Image();
+  private laserReady = false;
 
   // 臉部在檯面 2D 座標系的中心位置
   readonly centerX: number;
@@ -65,6 +68,10 @@ export class BoardFaceOverlay {
       this.draw();
     };
     this.photo.src = './ball-face.jpg';
+    this.laserPhoto.onload = () => {
+      this.laserReady = true;
+    };
+    this.laserPhoto.src = './laser.jpg';
 
     this.draw();
   }
@@ -405,9 +412,15 @@ export class BoardFaceOverlay {
     }
 
     ctx.save();
+    // 中獎時換成雷射眼照片並停止旋轉（正面朝上才看得清楚），結束後恢復原照片繼續轉
+    const useLaser = happy && this.laserReady;
+    const img = useLaser ? this.laserPhoto : this.photo;
+
     ctx.translate(cx + shakeX, cy + shakeY);
-    // 照片持續順時針旋轉（約 8 秒一圈）
-    ctx.rotate(t * 0.8);
+    if (!useLaser) {
+      // 照片持續順時針旋轉（約 8 秒一圈）
+      ctx.rotate(t * 0.8);
+    }
     ctx.scale(scale, scale);
 
     // 圓形裁切後以 cover 方式鋪滿照片
@@ -415,16 +428,16 @@ export class BoardFaceOverlay {
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.clip();
-    const side = Math.min(this.photo.naturalWidth, this.photo.naturalHeight);
-    const sx = (this.photo.naturalWidth - side) * 0.5;
-    const sy = (this.photo.naturalHeight - side) * 0.5;
-    ctx.globalAlpha = 0.92;
-    ctx.drawImage(this.photo, sx, sy, side, side, -radius, -radius, radius * 2, radius * 2);
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) * 0.5;
+    const sy = (img.naturalHeight - side) * 0.5;
+    ctx.globalAlpha = useLaser ? 1 : 0.92;
+    ctx.drawImage(img, sx, sy, side, side, -radius, -radius, radius * 2, radius * 2);
     ctx.globalAlpha = 1;
     if (this.mood === 'sad') {
       ctx.fillStyle = 'rgba(38, 62, 120, 0.34)';
       ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    } else if (happy) {
+    } else if (happy && !useLaser) {
       ctx.fillStyle = 'rgba(255, 214, 102, 0.14)';
       ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
     }

@@ -1073,9 +1073,17 @@ export class PinballScene {
     tip.position.set(0, BOARD.plungerRestY - 0.12, 0);
     rodGroup.add(tip);
 
+    // 拉桿大紅球貼上雷射眼照片（橫向重複兩次，正反兩面各一張）
+    const knobTex = new THREE.TextureLoader().load('./laser.jpg');
+    knobTex.colorSpace = THREE.SRGBColorSpace;
+    knobTex.wrapS = THREE.RepeatWrapping;
+    knobTex.repeat.set(2, 1);
+    knobTex.anisotropy = 8;
     const knobMat = new THREE.MeshStandardMaterial({
-      color: 0xe61c2e,
-      emissive: 0x800912,
+      color: 0xc8c8c8,
+      map: knobTex,
+      emissive: 0x595959,
+      emissiveMap: knobTex,
       emissiveIntensity: 0.35,
       roughness: 0.18,
       metalness: 0.15
